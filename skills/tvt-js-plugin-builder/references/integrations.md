@@ -1,63 +1,21 @@
-# 集成约束
+# 组件与宿主集成
 
-## qiankun
+## 动态组件服务
 
-本地实现里和 qiankun 直接相关的点：
+动态组件通过 Module Federation 接入。`.fes.js` 中 `tvt-host` 共享 `vue` 和 `three`。以下文件位于 `src/plugins/loadDynamicComponent/`。
 
-- `.fes.js` 开启 qiankun 微前端模式
-- `src/app.jsx` 会判断 `qiankunWindow.__POWERED_BY_QIANKUN__`
-- `src/app.jsx` 会读取并暴露 `__INJECTED_PUBLIC_PATH_BY_QIANKUN__`
-- `src/app.jsx` 暴露 qiankun 生命周期钩子
-- `src/app.jsx` 通过 `onGlobalStateChange` 接收宿主全局状态
+1. `pages/readConfig.vue` 是完整的宿主演示。`components/ServiceLoader.vue` 接收服务根地址，`common/RemoteRegistry.ts` 用 `/assets/remoteEntry.js` 读取 `./config`，再以配置中的服务名注册。`common/RemoteInstance.ts` 维护模块缓存和按服务名索引的 `window.__REMOTE_ASSET_MAP__` 资源根地址。
+2. `common/types.ts` 定义服务的 `name`、`version`、`components[]` 和可选的分类信息。组件条目记录 `comFile`，当前读取页实际用 `type` 拼出 `./<type>` 加载组件，远端暴露名应与它一致。`default` 提供组件属性，`defaultObject3D` 可提供初始位置、旋转和缩放，`config` 描述属性面板。
+3. 面板字段以 `common/createConfigPane.ts` 为准。`Select` 的 `searchable` 开启可搜索选项，`jsonText` 的 `variants.by` 指向选择字段，`variants.fields` 按选中值描述 JSON 子字段。`ActionButton` 通过 `action` 或字段键调用组件暴露的方法。
+4. 在 `components/oneRemoteCom.vue` 中，`syncConfig: true` 会启用 `configChange` 回写，只更新已有属性键。编辑器接入可复用 `common/editorConfig.ts` 的 `getConfigChangeListeners` 和 `useEditorConfigPane`，分别处理 `extendProperties.curValue` 的回写，以及选中组件的面板挂载、刷新和释放。
 
-当你在改面向 qiankun 的场景时：
+## 编辑器与 GoView
 
-- 避免默认全屏假设
-- 避免不必要的全局副作用
-- 优先使用容器感知的尺寸方案
-- 与宿主通信时保持接口显式
+- 此仓库通过 `.fes.predev.js` 中的菜单链接打开在线 `zone3Deditor`。本地可参考 `src/plugins/zoneFreeScene/config.js` 的可运行场景与 `catalog.studioUrl`。修改编辑器本体时先定位实际包含编辑器源码的工作区。
+- 需要给场景绑定 Web 数据源时，`src/common/webDataSource/index.ts` 导出 `useWebDataRuntime()`。它通过场景对象 UUID 关联配置和组件实例，并在卸载时释放运行时。
+- `PLS/goView` 导出 `viewChart` 与 `goViewCom`。叠加数据大屏可参考 `src/plugins/goView/pages/goViewComPage.vue`，通过 `dataJson` 传入或替换配置。`.fes.js` 为 GoView 和区域编辑器路径注入共享 SCSS。
 
-## uni-app 与小程序 WebView
+## 嵌入式宿主
 
-本地实现里和 uni-app 相关的点：
-
-- `src/plugins/uniAppView/lib/initScript.js` 会加载桥接脚本
-- `src/components/forPreview/cardList.vue` 已经包含适配小程序环境的跳转逻辑
-- 本地预览跳转会根据容器检测，在 `window.open` 和 `uni.navigateTo` 之间切换
-
-当页面需要跑在 uni-app 或小程序 WebView 里：
-
-- 路由路径要稳定
-- 浏览器专属 API 要做防护
-- 数据交换优先显式桥接或消息机制
-- 除非页面明确只给桌面端用，否则不要写死桌面交互假设
-
-## zone3Deditor
-
-把 `zone3Deditor` 当成特殊集成目标，而不是普通开源页面插件：
-
-- 仓库里有 `src/plugins/zone3Deditor/config.js`
-- 仓库里有预览资源
-- 仓库里没有完整的 `src/plugins/zone3Deditor/pages` 编辑器源码
-- 它的 preview 条目是远程 `url` 驱动的
-
-当请求涉及 zone-editor 导出或复用：
-
-- 优先组件化和配置驱动的场景结构
-- 资源路径保持稳定
-- 避免未声明的跨插件耦合
-- 明确说明结果只是普通 TvT.js 页面，还是需要继续保持编辑器导出友好
-
-## GoView
-
-GoView 相关工作常常横跨插件和集成边界：
-
-- `goView` 同时包含外链预览项和本地路由案例
-- `.fes.js` 会把 GoView 共享 SCSS 注入到 `goView` 和 `zone3Deditor`
-- GoView 的导入导出更适合保持配置驱动，而不是把结构硬编码到页面内部
-
-当你在处理 GoView 风格场景时：
-
-- 保持配置导入模式
-- 保持与现有 SCSS 注入行为兼容
-- 避免破坏外部 UI 组合方式的假设
+- **qiankun** 的微应用配置在 `.fes.js`。`src/app.jsx` 在子应用模式传递 `__INJECTED_PUBLIC_PATH_BY_QIANKUN__`，并在 `mount` 中将宿主的 `onGlobalStateChange` 接入 `useQiankunTvtStore`。嵌入页面加载资源时核对宿主基础路径和容器尺寸，离开页面时释放自己创建的监听器与渲染资源。
+- **uni-app / 小程序 WebView** 的桥接脚本由 `src/plugins/uniAppView/lib/initScript.js` 加载。`src/components/forPreview/cardList.vue` 用 `uni.getEnv` 判断是否在小程序中，随后选择 `uni.navigateTo` 或 `window.open`。页面要与宿主通信时可参照 `src/plugins/uniAppView/pages/h5demo.vue` 的 `postMessage`。

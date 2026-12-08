@@ -1,136 +1,29 @@
-# 插件工作流
+# 开发与交付插件
 
-## 新建插件
+## 创建插件或增加案例
 
-优先使用现有脚手架：
+从仓库根目录执行 `node pluginMaker/index.cjs create <插件名>` 可生成新插件。`pluginMaker/template.zip` 提供 `config.js` 和 `pages/index.vue`，生成器另建 `public/plugins/<插件名>/preview/`。模板默认设置 `tvtstore: 'LOCAL'`，卡片出现在“我的插件”。如果保留模板的 `index` 卡片，把它借用的 `basic` 封面换成插件自己的资源。
 
-```bash
-node pluginMaker/index.cjs create myPlugin
-```
+给已有插件加案例时可参照两个实际入口。
 
-脚手架会初始化：
+| 形式 | 页面、配置与导航 |
+| --- | --- |
+| 普通案例 | `src/plugins/medical/pages/openAnatomy3D.vue` 对应 `/plugins/medical/openAnatomy3D`。`src/plugins/medical/config.js` 的顶层 `preview` 使用同名条目，`src` 指向 `plugins/medical/preview/openAnatomy3D.png`。 |
+| `basic` 分组案例 | `src/plugins/basic/pages/base/shapesPage.vue` 对应 `/plugins/basic/base/shapesPage`。在 `src/plugins/basic/config.js` 的 `child[]` 中找到 `name: 'base'`、`pNode: 'basic'` 的组，将卡片放入该组的 `preview`。预览页外壳对 `basic` 专门按组名读取设置，新插件沿用普通案例结构。 |
 
-- `src/plugins/myPlugin/config.js`
-- `src/plugins/myPlugin/pages/index.vue`
-- 模板里自带的若干支持目录
-- `public/plugins/myPlugin/preview/`
+- `config.js` 默认导出元数据对象。保留现有 `name`、`title`、`intro`、`version`、`author`、`website`、`state`、`require` 及相应预览列表。`name` 与插件目录同名，日期沿用 `creatTime`、`updateTime` 的原拼写。单插件复制器会通过 Node 直接导入这个文件，配置应能脱离浏览器和 Vite 别名读取。
+- 卡片使用 `name`、`title`、`type`、`src`。本地案例的 `name` 对应 Vue 文件名去掉 `.vue`，外链案例保留稳定的 `name` 并设置 `url`。`catalog.type` 和 `catalog.category` 的取值参考同类案例与预览目录字典。
+- 模型、纹理、静态数据和本地封面放在 `public/plugins/<插件名>/` 下。图片卡片的 `src` 使用 `plugins/<插件名>/…` 这样的公共目录相对路径，也支持完整的远程图片 URL。
+- 跨插件复用组件或函数时，查看提供方的 `src/plugins/<插件名>/index.js`，经 `PLS/<插件名>` 导入公开接口。`PLS/resourceManager` 导出 `Resource`，`PLS/polyforkAssets` 导出模型搜索和实例接口。共享纹理、模型等公共文件可直接按提供方的资源 URL 加载。
 
-把它当作起步骨架，不要把模板代码继续往上叠。
+## 依赖与交付
 
-## 给已有插件新增案例
+`config.require` 填依赖的插件目录名。全量模式读取本地配置时会检查这些插件是否已安装，单插件构建据此选择公共资源。例如 `PLS/water` 的 `gerstnerWater` 会按 URL 读取 `plugins/water/images/waternormals.jpg`。复用它的插件应把 `water` 写入 `require`，让单插件站点也带上这张纹理。
 
-普通插件：
+| 任务 | 从仓库根目录使用的命令 | 实际读写范围 |
+| --- | --- | --- |
+| 打包插件源码 | `node pluginMaker/index.cjs package <插件名>` | 写入 `pluginMaker/packages/<插件名>.zip`。包内只有目标的 `src/plugins/<插件名>` 和存在时的 `public/plugins/<插件名>`，依赖插件需另行提供或安装。 |
+| 安装 ZIP | `node pluginMaker/index.cjs install <插件名>` | 读取 `pluginMaker/install/<插件名>.zip`，按包内相对路径解压到仓库根目录。已有同名源码目录时停止安装。 |
+| 删除插件 | `node pluginMaker/index.cjs remove <插件名>` | 仅在用户明确要求删除时使用。工具要求输入 `yes` 确认，随后删除该插件的源码和公共资源目录。 |
 
-1. 新增 `src/plugins/foo/pages/bar.vue`
-2. 在 `config.js` 里新增匹配的预览项，`name: 'bar'`
-3. 把预览图和静态数据放到 `public/plugins/foo/...`
-
-分组插件，例如 `basic`：
-
-1. 新增 `src/plugins/basic/pages/<group>/<page>.vue`
-2. 更新 `src/plugins/basic/config.js` 里对应的 `child[]` 分组
-3. 保持分组路由和预览命名与现有条目一致
-
-## config.js 字段
-
-当前仓库里稳定存在的最小字段：
-
-- `name`
-- `title`
-- `intro`
-- `version`
-- `author`
-- `website`
-- `state`
-- `require`
-- `preview` 或 `child`
-
-推荐保留的字段：
-
-- `creatTime`
-- `updateTime`
-
-条件字段：
-
-- `tvtstore`
-
-只有明确沿用现有 `basic` 分组模式时才使用 `child`，不要随手发明新的分组插件形态。
-
-## 预览条目字段
-
-每个预览条目至少应保持这几个字段一致：
-
-- `src`
-- `type`
-- `name`
-- `title`
-
-仓库里正式使用的行为扩展字段：
-
-- `url`
-- `disableFPSGraph`
-- `disableSrcBtn`
-- `referenceSource`
-
-规则：
-
-- 指向本地页面的条目里，`name` 要与本地页面名一致
-- 使用 `url` 的条目可以没有本地 `.vue` 页面
-- `type` 目前使用 `img`、`text`、`video`
-- `name` 要稳定，因为菜单、哈希、卡片跳转、二维码逻辑都会依赖它
-
-## 资源放置习惯
-
-优先采用插件私有命名空间：
-
-- `public/plugins/<plugin>/preview/...`
-- `public/plugins/<plugin>/model/...`
-- `public/plugins/<plugin>/json/...`
-- 以及其他插件内聚的子目录
-
-这个仓库里真实存在的资源 URL 风格：
-
-- `plugins/<plugin>/...`
-- `./plugins/<plugin>/...`
-- `/plugins/<plugin>/...`
-- 完整 `https://...`
-
-没有充分理由时，优先跟随周边插件已有写法。
-
-## 共享导出
-
-- 通过 `src/plugins/<plugin>/index.js` 暴露可复用组件和工具
-- 通过 `PLS/<plugin>` 进行导入
-- 公共导出面要小而明确，不要把私有内部文件默认暴露出去
-
-## require 的语义
-
-`config.require` 需要认真维护，它会影响：
-
-- 非单插件模式下的本地缺失依赖检查
-- `pre.build.one` 时保留哪些公共资源
-- 插件 ZIP 最少需要带哪些依赖资源才能正常交付
-
-当你依赖别的插件这些内容时，就应考虑声明：
-
-- 公共资源
-- 共享导出
-- 预览期或运行期的结构假设
-
-## 打包与安装
-
-命令：
-
-```bash
-node pluginMaker/index.cjs package myPlugin
-node pluginMaker/index.cjs install myPlugin
-node pluginMaker/index.cjs remove myPlugin
-```
-
-当前打包行为：
-
-- ZIP 包含 `src/plugins/<plugin>`
-- 若存在 `public/plugins/<plugin>`，也会一起打进 ZIP
-- 安装流程默认依赖 ZIP 内部保持这套正式路径结构
-
-只有在用户明确要求删除插件时，才使用 `remove`。
+用户明确要求构建独立预览站点时，先在 `.env.predev.one` 核对目标 `FES_APP_PLSNAME`，再用 `yarn pre.build.one` 生成并交付整个 `dist/`。

@@ -1,76 +1,24 @@
-# 预览中心与运行时
+# 预览中心
 
-## 预览中心分类
+`src/plugins/preview.vue` 读取本地插件配置。`src/components/forPreview/catalog.js` 将顶层 `preview` 或 `child[].preview` 展开为卡片，`cardList.vue` 使用卡片保留的来源插件和分组信息跳转。
 
-`src/plugins/preview.vue` 当前按下面规则分类：
+## 分类、搜索与菜单
 
-- `basic` -> 基础功能分组区
-- `tvtstore` 未声明 -> `caseCenter`
-- `tvtstore` 已声明且插件名以 `zone` 开头 -> `zoneEditor`
-- `tvtstore` 已声明且插件名不以 `zone` 开头 -> `Tvtstore`
+- 内容分类按插件的 `catalog`、分组的 `catalog`、单张卡片的 `catalog` 依次合并，同名字段以后者为准。`type` 和 `category` 都要匹配社区接口下发的 `catalogTypes` 字典。字典缓存在 `localStorage` 的 `tvt-catalog-types`，缺少有效匹配时卡片进入“待分类”。新增分类先核对字典中的键。
+- `tvtstore` 表示分发属性。本地 `tvtstore === 'LOCAL'` 且没有 `remotePluginMenu` 标记的卡片优先进入“我的插件”（`my-plugins`），按 `creatTime` 倒序排列。其他卡片按内容分类。
+- 搜索匹配预览名、标题、插件、分组、分类标题和 `catalog.tags`，并能叠加状态筛选。`#类型/分类` 定位目录，旧的 `#插件名` 或 `#分组名` 会定位到该来源首个匹配分类。单插件页直接展示本插件符合筛选条件的卡片。
 
-计数方式：
+## 两个远端数据源
 
-- `basic` 汇总所有 `child[].preview.length`
-- 其他分类使用顶层 `preview.length`
+| 数据 | 什么时候读 | 如何影响本地结果 |
+| --- | --- | --- |
+| 状态标签 `menuSetup` | `src/app.jsx` 在开发环境且 `FES_APP_PLUGINS === 'true'`，或 `FES_APP_ONLINE_API` 为真值时调用 `getMenu()` | `src/stores/forPreview.js` 读取 `getMenuSetup` 并按插件或组名、卡片名索引，用于徽标、编辑器入口和状态筛选。 |
+| 菜单与分类字典 | 全量预览首页加载时调用 `src/common/utils.js` 的 `getOnlinePluginConfig()`，包括生产环境。单插件首页跳过此调用。 | `setCatalogTypes` 接收字典。菜单合并跳过 `basic`，只处理有效且声明了 `tvtstore` 的远端插件。 |
 
-## 两条不同的线上数据链路
+本地已有同名插件时，`mergePluginCatalog` 合并插件级 `catalog`，再按 `name` 从远端顶层 `preview` 找到本地卡片（含子组）的分类字段。远端字段覆盖对应的本地字段，卡片列表、顺序、跳转地址和资源沿用本地值。仅在线上存在的插件才整项引入，并设置 `remotePluginMenu: true`。OSS 前缀只补到其顶层 `preview` 中图片类型的相对 `src`。
 
-不要把下面两条远程链路混为一谈：
+## 卡片媒体和操作
 
-1. `menuSetup`
-   - 从 `src/app.jsx` 触发
-   - 开发环境下 `FES_APP_PLUGINS=true` 时执行，或显式开启 `FES_APP_ONLINE_API` 时执行
-   - 作用是徽标、筛选、编辑器标记等标签型元数据
-
-2. `getOnlinePluginConfig()`
-   - 从 `src/plugins/preview.vue` 触发
-   - 只在开发环境且未设置 `FES_APP_PLSNAME` 时执行，或显式开启 `FES_APP_ONLINE_API` 时执行
-   - 作用是把线上发布菜单补充合并到本地预览配置
-
-## 线上菜单合并规则
-
-`getOnlinePluginConfig()` 的范围是收敛过的：
-
-- 跳过 `basic`
-- 跳过已声明 `tvtstore` 的插件
-- 始终以本地配置为事实源
-- 仅给已有本地插件追加缺失的预览项
-- 只有本地不存在该插件时，才整项补进来
-- 线上新增的条目会标记 `waitForGit`
-
-这意味着插件市场和区域编辑器条目即使线上存在数据，也仍以本地配置为准。
-
-## 预览卡片行为
-
-行为由 `cardList.vue`、`oneImageQr.vue`、`suspenseLayout.vue` 共同决定：
-
-- `type: img` -> 图片卡片
-- `type: text` -> 文本卡片
-- `type: video` -> 视频卡片
-- 有 `url` -> 直接跳转到声明目标
-- 没有 `url` -> 跳本地 `/plugins/...` 路由
-- `disableFPSGraph` -> 在路由预览页隐藏 FPS 面板
-- `disableSrcBtn` -> 在路由预览页隐藏源码按钮
-- `referenceSource` -> 在路由预览页显示参考出处
-
-## 二维码与外链预览
-
-`oneImageQr.vue` 只有在具备线上 API 相关行为时才会显示二维码浮层。
-
-需要注意：
-
-- 某些外链 `url` 会刻意跳过二维码预览，例如插件市场和 bilibili 链接
-- 即便是 `url` 型条目，也仍然需要稳定的 `name`
-- 远程 `https://...` 预览图是合法用法
-
-## 搜索、哈希与筛选
-
-这些交互要视为正式行为，不是偶然实现：
-
-- 左侧菜单点击后滚动到对应分区
-- 路由 hash 会同步更新
-- 页面初始化时会根据 hash 定位
-- 关键字搜索会筛选插件标题和预览标题或名称
-- 复选筛选来源于 `menuSetup`
-- `editor` 标签主要改变卡片侧的行为，不会重写插件结构本身
+- `type` 支持 `img`、`text`、`video`。图片和视频的 `src` 是媒体地址，文本卡片的 `src` 作为 HTML 显示。`src/components/forPreview/oneImageQr.vue` 和 `previewWebp.ts` 从同一份多帧 WebP 提取静态首帧，悬停后播放动画。
+- `preview.url` 优先决定演示地址。普通卡片按 `/plugins/<插件名>/<页面名>` 导航，分组卡片再带上组名。移动端二维码由 `FES_APP_ONLINE_API` 控制，插件市场和哔哩哔哩的指定链接前缀会跳过二维码。
+- `catalog.sourceUrl` 可指定源码地址。默认源码链接要求本地页面存在，且卡片使用本地路由。`disableSrcBtn` 隐藏源码入口，`catalog.promptUrl` 和 `catalog.studioUrl` 分别提供 Prompt 和 Studio 入口。路由预览外壳 `src/components/forPreview/suspenseLayout.vue` 读取 `disableFPSGraph`、`disableSrcBtn` 和形如 `{ title, url }` 的 `referenceSource`。
