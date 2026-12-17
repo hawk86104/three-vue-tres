@@ -267,9 +267,13 @@ TvT.js 与 AI 的结合已经进入内容生产和工程开发两条主线：AI 
 | 5 | `yarn dev` | 自己项目下的调试模式 |
 | 6 | `yarn pre.build` | 预览目录下的编译打包 |
 | 7 | `yarn build` | 自己项目下的编译打包 |
-| 8 | `yarn pre.dev.one` | 只展示某一个案例 / 插件 |
-| 9 | `yarn pre.build.one` | 针对某一个案例 / 插件打包，会根据配置下的依赖插件项保留资源，其余资源删除 |
-| 10 | `yarn both` | 同时启动 `dev` 和 `pre.dev`，可以边调试自己的项目，边对照移植样例和插件 |
+| 8 | `yarn pre.dev.one` | 单插件预览模式：只展示某一个案例 / 插件（通过 `.env.predev.one` 配置 `FES_APP_PLSNAME`） |
+| 9 | `yarn pre.build.one` | 单插件预览打包：针对某一个案例 / 插件打包预览页，会根据配置下的依赖插件项保留资源，其余资源删除 |
+| 10 | `yarn dev.one [插件名]` | 单插件独立调试：主路由仅匹配该插件 `config.js` 配置的页面，默认首页 `/` 直接进入第一个配置页，无预览顶栏与调试浮层（不传插件名时回退读取 `.env.predev.one`） |
+| 11 | `yarn build.one [插件名]` | 单插件独立打包：仅打包该插件 `config.js` 配置的页面，并根据 `config.require` 保留对应公共资源，适合直接作为独立项目部署 |
+| 12 | `yarn both` | 同时启动 `dev` 和 `pre.dev`，可以边调试自己的项目，边对照移植样例和插件 |
+
+> 单插件独立模式示例：`yarn dev.one gaussianSplatting`、`yarn build.one gaussianSplatting`（使用 npm 时写作 `npm run dev.one -- gaussianSplatting`）。页面按插件 `config.js` 映射为根级路径，默认 `/` 渲染第一个配置页，其余页面通过 `/#/<pageName>` 访问（`basic` 分组插件为 `/#/<group>/<pageName>`），无其他无关路由。
 
 ![展示](./preview/compileMode.png)
 

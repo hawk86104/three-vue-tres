@@ -278,9 +278,13 @@ More demos are available on the preview site.
 | 5 | `yarn dev` | Debug your own project workspace |
 | 6 | `yarn pre.build` | Build the preview workspace |
 | 7 | `yarn build` | Build your own project workspace |
-| 8 | `yarn pre.dev.one` | Preview only one specific example or plugin |
-| 9 | `yarn pre.build.one` | Build one specific example or plugin, keeping only configured dependency plugin assets and removing the rest |
-| 10 | `yarn both` | Run `dev` and `pre.dev` at the same time so you can develop your project while comparing against examples and plugins |
+| 8 | `yarn pre.dev.one` | Single-plugin preview debug: preview only one specific example or plugin (configured via `FES_APP_PLSNAME` in `.env.predev.one`) |
+| 9 | `yarn pre.build.one` | Single-plugin preview build: build the preview view for one specific example or plugin, keeping only configured dependency plugin assets and removing the rest |
+| 10 | `yarn dev.one [pluginName]` | Standalone plugin debug: routes only include pages declared in the plugin's `config.js`, with `/` rendering the first configured page directly and without the preview navbar or debug overlays (falls back to `.env.predev.one` if omitted) |
+| 11 | `yarn build.one [pluginName]` | Standalone plugin build: bundles only the plugin's configured pages and keeps public assets for the plugin and its `config.require` dependencies for standalone deployment |
+| 12 | `yarn both` | Run `dev` and `pre.dev` at the same time so you can develop your project while comparing against examples and plugins |
+
+> Standalone plugin mode example: `yarn dev.one gaussianSplatting` / `yarn build.one gaussianSplatting` (with npm: `npm run dev.one -- gaussianSplatting`). Pages from `config.js` are mapped to root-level routes: `/` renders the first configured page directly, and other pages are accessible via `/#/<pageName>` (`/#/<group>/<pageName>` for `basic`), with no other unrelated routes.
 
 ![Compile Mode](./preview/compileMode.png)
 

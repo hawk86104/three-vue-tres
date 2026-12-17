@@ -48,7 +48,7 @@ export default defineRuntimeConfig({
             const { signin, getMenu } = useForPreviewStore()
             // const { signin, getMenu } = useModel('useAuthModel')
             signin()
-            if ((process.env.FES_APP_PLUGINS === 'true' && process.env.NODE_ENV === 'development') || process.env.FES_APP_ONLINE_API) {
+            if (process.env.FES_ENV !== 'one' && ((process.env.FES_APP_PLUGINS === 'true' && process.env.NODE_ENV === 'development') || process.env.FES_APP_ONLINE_API)) {
                 getMenu()
             }
         },
@@ -97,8 +97,20 @@ const findStringBetween = (str) => {
     return null
 }
 
+export function access (memo) {
+    if (process.env.FES_ENV === 'one') {
+        return {
+            ...memo,
+            noFoundHandler ({ next }) {
+                next('/')
+            },
+        }
+    }
+    return memo
+}
+
 export function patchRoutes ({ routes }) {
-    if (process.env.FES_APP_PLUGINS === 'false') {
+    if (process.env.FES_APP_PLUGINS === 'false' || process.env.FES_ENV === 'one') {
         console.log('项目开发模式: 配置 不自动增加插件plugins里面各个pages的页面路由')
         return
     }
@@ -139,6 +151,17 @@ export function patchRoutes ({ routes }) {
 }
 
 export function modifyRoute (memo) {
+    if (process.env.FES_ENV === 'one') {
+        const indexRoute = memo.routes.find((route) => route.path === '/')
+        if (indexRoute) {
+            indexRoute.component = () => import('./components/forPreview/pureSuspenseLayout.vue')
+            indexRoute.children = (indexRoute.children || []).filter((route) => route.path !== '/403' && route.path !== '/404')
+        }
+        return {
+            ...memo,
+            routes: [...memo.routes],
+        }
+    }
     if (process.env.FES_APP_PREINDEX === 'true') {
         console.log('预览模式下 已经自动替换index的路由为 plugins/preview.vue')
         let indexRoute = memo.routes.find(route => route.path === '/')

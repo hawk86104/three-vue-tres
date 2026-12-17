@@ -9,6 +9,8 @@
   "scripts": {
     "dev": "fes dev",
     "build": "fes build",
+    "dev.one": "node src/common/runPluginOne.js dev",
+    "build.one": "node src/common/runPluginOne.js build",
     "pre.dev": "cross-env FES_ENV=predev fes dev",
     "pre.dev.one": "cross-env FES_ENV=predev.one fes dev",
     "pre.build": "cross-env NODE_OPTIONS=--max-old-space-size=8088 FES_ENV=predev fes build",
